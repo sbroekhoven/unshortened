@@ -16,6 +16,7 @@ func newTestConfig(t *testing.T) *config {
 	t.Helper()
 	t.Setenv("RATE_LIMIT_PER_MINUTE", "")
 	t.Setenv("TRUST_PROXY", "")
+	t.Setenv("TINYLYTICS_SITE", "")
 	c, err := newConfig()
 	if err != nil {
 		t.Fatal(err)
@@ -47,6 +48,59 @@ func TestFormPage(t *testing.T) {
 		if rec.Header().Get(header) == "" {
 			t.Errorf("missing header %s", header)
 		}
+	}
+}
+
+func TestSiteURL(t *testing.T) {
+	c := newTestConfig(t)
+	render := func() string {
+		rec := httptest.NewRecorder()
+		c.handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+		return rec.Body.String()
+	}
+
+	if body := render(); strings.Contains(body, `rel="canonical"`) {
+		t.Error("canonical link shown without SITE_URL")
+	}
+	if body := render(); !strings.Contains(body, `href="https://suspiciousbytes.com"`) {
+		t.Error("footer link to suspiciousbytes.com is missing")
+	}
+
+	t.Setenv("SITE_URL", "https://unshorten.suspiciousbytes.com/")
+	c = newTestConfig(t)
+	if body := render(); !strings.Contains(body, `<link rel="canonical" href="https://unshorten.suspiciousbytes.com/">`) {
+		t.Errorf("canonical link missing or wrong")
+	}
+}
+
+func TestTinylytics(t *testing.T) {
+	get := func(c *config) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		c.handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+		return rec
+	}
+
+	rec := get(newTestConfig(t))
+	if strings.Contains(rec.Body.String(), "tinylytics") || strings.Contains(rec.Header().Get("Content-Security-Policy"), "tinylytics") {
+		t.Error("tinylytics present while turned off")
+	}
+
+	t.Setenv("TINYLYTICS_SITE", "xHK1pSAyBSXMLem_4FqG")
+	c, err := newConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec = get(c)
+	if !strings.Contains(rec.Body.String(), `<script defer src="https://tinylytics.app/js/script.js" data-site="xHK1pSAyBSXMLem_4FqG"></script>`) {
+		t.Error("script tag missing")
+	}
+	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'self' https://tinylytics.app") {
+		t.Errorf("CSP doesn't allow the script: %s", csp)
+	}
+
+	t.Setenv("TINYLYTICS_SITE", `x" onload="alert(1)`)
+	if _, err := newConfig(); err == nil {
+		t.Error("invalid site ID was accepted")
 	}
 }
 

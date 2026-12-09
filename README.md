@@ -5,6 +5,9 @@ unshortened follows every redirect step by step, showing the URL, HTTP status
 code, protocol and TLS version of each hop, and flags hops where HTTPS was
 downgraded to HTTP, without opening the final page in your browser.
 
+**Try it at <https://unshorten.suspiciousbytes.com>**, a
+[suspiciousbytes.com](https://suspiciousbytes.com) project.
+
 Built with Go's standard library and [Pico CSS](https://picocss.com/). The
 redirect lookups use
 [sbroekhoven/redirects](https://github.com/sbroekhoven/redirects).
@@ -57,6 +60,8 @@ working directory if one exists.
 | Variable                 | Default       | Description |
 |--------------------------|---------------|-------------|
 | `SITE_TITLE`             | `Unshortened` | Title shown in the page header and tab. |
+| `SITE_URL`               | (empty)       | Public address of the site, like `https://unshorten.suspiciousbytes.com`. Used for the canonical link, so search engines know the main address. Left out when empty. |
+| `TINYLYTICS_SITE`        | (empty)       | Site ID for [Tinylytics](https://tinylytics.app) analytics. Adds the tracking script and allows `tinylytics.app` in the Content-Security-Policy. Analytics is off when empty. |
 | `PORT`                   | `8432`        | Port the server listens on. The Docker image and Compose file use `8080`. |
 | `RATE_LIMIT_PER_MINUTE`  | `10`          | Lookups per minute for each visitor IP. `0` turns the limit off. |
 | `RATE_LIMIT_BURST`       | `5`           | Lookups a visitor can do at once before the per-minute limit applies. |

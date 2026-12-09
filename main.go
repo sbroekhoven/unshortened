@@ -35,10 +35,17 @@ const (
 )
 
 type config struct {
-	SiteTitle  string
-	TrustProxy bool
-	templates  *template.Template
-	limiter    *rateLimiter
+	SiteTitle string
+	// SiteURL is the public address, like https://unshorten.suspiciousbytes.com,
+	// used for the canonical link. Empty leaves the link out.
+	SiteURL string
+	// TinylyticsSite is the tinylytics.app site ID. Empty turns analytics off.
+	TinylyticsSite string
+	TrustProxy     bool
+	// csp is the Content-Security-Policy, which allows tinylytics when it's on
+	csp       string
+	templates *template.Template
+	limiter   *rateLimiter
 	// lookups limits how many lookups run at the same time
 	lookups chan struct{}
 	// lookup does the redirect lookup, replaceable in tests
@@ -47,11 +54,13 @@ type config struct {
 
 // pageData holds everything the template uses
 type pageData struct {
-	PageTitle string
-	URL       string
-	Response  *redirects.Data
-	FinalURL  string
-	Error     string
+	PageTitle      string
+	SiteURL        string
+	TinylyticsSite string
+	URL            string
+	Response       *redirects.Data
+	FinalURL       string
+	Error          string
 }
 
 func main() {
@@ -122,6 +131,7 @@ func newConfig() (*config, error) {
 
 	c := &config{
 		SiteTitle:  getEnv("SITE_TITLE", "Unshortened"),
+		SiteURL:    strings.TrimRight(getEnv("SITE_URL", ""), "/"),
 		TrustProxy: getEnv("TRUST_PROXY", "false") == "true",
 		lookups:    make(chan struct{}, max(1, maxLookups)),
 		lookup: func(ctx context.Context, url string) *redirects.Data {
@@ -131,6 +141,12 @@ func newConfig() (*config, error) {
 			})
 		},
 	}
+	c.TinylyticsSite = strings.TrimSpace(getEnv("TINYLYTICS_SITE", ""))
+	if c.TinylyticsSite != "" && strings.Trim(c.TinylyticsSite, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != "" {
+		return nil, errors.New("TINYLYTICS_SITE may only contain letters, digits, _ and -")
+	}
+	c.csp = contentSecurityPolicy(c.TinylyticsSite != "")
+
 	if perMinute > 0 {
 		c.limiter = newRateLimiter(float64(perMinute)/60, max(1, burst))
 	}
@@ -166,7 +182,7 @@ func (c *config) handler() http.Handler {
 	// headers that browsers send
 	csrf := http.NewCrossOriginProtection()
 
-	return securityHeaders(c.logRequests(csrf.Handler(mux)))
+	return securityHeaders(c.csp, c.logRequests(csrf.Handler(mux)))
 }
 
 func (c *config) form(w http.ResponseWriter, r *http.Request) {
@@ -222,6 +238,8 @@ func (c *config) formPost(w http.ResponseWriter, r *http.Request) {
 // It renders into a buffer first, so a template error never sends half a page.
 func (c *config) render(w http.ResponseWriter, status int, data pageData) {
 	data.PageTitle = c.SiteTitle
+	data.SiteURL = c.SiteURL
+	data.TinylyticsSite = c.TinylyticsSite
 
 	var buf bytes.Buffer
 	if err := c.templates.ExecuteTemplate(&buf, "template_simple", data); err != nil {
@@ -253,11 +271,24 @@ func (c *config) clientIP(r *http.Request) string {
 	return host
 }
 
+// contentSecurityPolicy only allows the site's own files, plus the
+// tinylytics script and the requests it sends when analytics is on
+func contentSecurityPolicy(tinylytics bool) string {
+	script, connect, img := "'self'", "'self'", "'self' data:"
+	if tinylytics {
+		script += " https://tinylytics.app"
+		connect += " https://tinylytics.app"
+		img += " https://tinylytics.app"
+	}
+	return "default-src 'self'; script-src " + script + "; connect-src " + connect +
+		"; img-src " + img + "; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+}
+
 // securityHeaders adds the security headers to every response
-func securityHeaders(next http.Handler) http.Handler {
+func securityHeaders(csp string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+		h.Set("Content-Security-Policy", csp)
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")

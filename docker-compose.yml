@@ -5,6 +5,8 @@ services:
       - "${PORT:-8080}:8080"
     environment:
       - SITE_TITLE=${SITE_TITLE:-Unshortened}
+      - SITE_URL=${SITE_URL:-}
+      - TINYLYTICS_SITE=${TINYLYTICS_SITE:-}
       - PORT=8080
       - RATE_LIMIT_PER_MINUTE=${RATE_LIMIT_PER_MINUTE:-10}
       - RATE_LIMIT_BURST=${RATE_LIMIT_BURST:-5}
