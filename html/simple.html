@@ -34,7 +34,7 @@
         <form action="/" method="post">
             <label for="url">Link / URL to unshorten</label>
             <fieldset role="group">
-                <input name="url" type="url" id="url" value="{{.URL}}" placeholder="https://example.com/short-link"
+                <input name="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" id="url" value="{{.URL}}" placeholder="https://example.com/short-link"
                     aria-describedby="url-help" required autofocus>
                 <button type="submit">Unshorten</button>
             </fieldset>
@@ -44,6 +44,10 @@
         {{ with .Error }}
         <article class="error" role="alert"><strong>Error:</strong> {{.}}</article>
         {{ end }}
+
+        {{ with .Response }}{{ range .Warnings }}
+        <article class="warning" role="status"><strong>Note:</strong> {{.}}</article>
+        {{ end }}{{ end }}
 
         {{ with .Response }}{{ if .Redirects }}
         <h2>Results</h2>
@@ -67,11 +71,11 @@
                 <tbody>
                     {{range .Redirects}}
                     <tr>
-                        <th scope="row">{{.Number}}</th>
+                        <th scope="row">{{inc .Number}}</th>
                         <td class="url">{{.URL}}</td>
                         <td>{{.StatusCode}} {{statusText .StatusCode}}</td>
                         <td>{{.Protocol}}</td>
-                        <td>{{.TLSVersion}}{{if .InsecureDowngrade}} <mark>Downgraded from HTTPS</mark>{{end}}</td>
+                        <td>{{tlsText .TLSVersion}}{{if .InsecureDowngrade}} <mark>Downgraded from HTTPS</mark>{{end}}</td>
                     </tr>
                     {{end}}
                 </tbody>

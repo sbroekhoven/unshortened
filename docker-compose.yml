@@ -6,4 +6,8 @@ services:
     environment:
       - SITE_TITLE=${SITE_TITLE:-Unshortened}
       - PORT=8080
+      - RATE_LIMIT_PER_MINUTE=${RATE_LIMIT_PER_MINUTE:-10}
+      - RATE_LIMIT_BURST=${RATE_LIMIT_BURST:-5}
+      - MAX_CONCURRENT_LOOKUPS=${MAX_CONCURRENT_LOOKUPS:-20}
+      - TRUST_PROXY=${TRUST_PROXY:-false}
     restart: unless-stopped

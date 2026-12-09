@@ -14,3 +14,8 @@ article.error {
     border-left: 0.25rem solid var(--pico-del-color);
     color: var(--pico-del-color);
 }
+
+/* Warning, for example when http:// was assumed */
+article.warning {
+    border-left: 0.25rem solid var(--pico-mark-background-color);
+}

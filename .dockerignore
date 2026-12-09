@@ -3,7 +3,6 @@
 .gitignore
 .env
 *.md
-README.md
 LICENSE
 docker-compose.yml
 unshortened
